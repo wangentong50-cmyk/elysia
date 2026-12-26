@@ -506,4 +506,32 @@ describe('trace', () => {
 		await response.text()
 		expect(order).toEqual(['HANDLE', 'AFTER'])
 	})
+
+	it('closes request trace child and phase when onRequest throws', async () => {
+		const events: string[] = []
+
+		const app = new Elysia()
+			.trace(({ onRequest }) => {
+				onRequest(({ onEvent, onStop }) => {
+					onEvent((child) => {
+						events.push('start')
+						child.onStop(({ error }) =>
+							events.push('child ' + (error?.message ?? 'ok'))
+						)
+					})
+					onStop(({ error }) =>
+						events.push('phase ' + (error?.message ?? 'ok'))
+					)
+				})
+			})
+			.onRequest(() => {
+				throw new Error('boom')
+			})
+			.get('/', () => 'ok')
+
+		const response = await app.handle(req('/'))
+
+		expect(response.status).toBe(500)
+		expect(events).toEqual(['start', 'child boom', 'phase boom'])
+	})
 })
