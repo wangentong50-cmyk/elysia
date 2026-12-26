@@ -105,7 +105,8 @@ const createReport = ({
 				resolveChild() {
 					return () => {}
 				},
-				resolve() {}
+				resolve() {},
+				resolveError() {}
 			}
 		}
 
@@ -174,6 +175,12 @@ const createReport = ({
 			resolve() {
 				for (let i = 0; i < trace.length; i++)
 					addFn(`${alias ?? reporter}${i}.resolve()\n`)
+			},
+			resolveError(binding = 'error') {
+				for (let i = 0; i < trace.length; i++) {
+					addFn(`${reporter}Child${i}?.(${binding})\n`)
+					addFn(`${alias ?? reporter}${i}.resolve(${binding})\n`)
+				}
 			},
 			resolveChild(name: string) {
 				for (let i = 0; i < trace.length; i++) {
@@ -2321,14 +2328,18 @@ export const createOnRequestHandler = (
 					`c.set)\n`
 
 				endUnit('re')
-				fnLiteral += `if(re!==undefined)return re\n`
+				fnLiteral += `if(re!==undefined){`
+				reporter.resolve()
+				fnLiteral += `return re}\n`
 			} else {
 				fnLiteral += `${maybeAsync ? 'await ' : ''}onRequest[${i}](c)\n`
 				endUnit()
 			}
 		}
 
-		fnLiteral += `}catch(error){return app.handleError(c,error,false)}`
+		fnLiteral += `}catch(error){`
+		reporter.resolveError()
+		fnLiteral += `return app.handleError(c,error,false)}`
 	}
 
 	reporter.resolve()
